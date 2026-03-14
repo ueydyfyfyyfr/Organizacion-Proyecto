@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Simulador de Jerarquía de Memoria</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="page" id="main">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Organización del Computador</p>
+          <h1>Panel ejecutivo de jerarquía de memoria</h1>
+          <p class="subtitle">
+            Visualiza el impacto de registros, cache, RAM y almacenamiento sobre la
+            latencia y el throughput en escenarios reales de datos.
+          </p>
+          <div class="hero-actions">
+            <button id="btn-demo" class="ghost" type="button">Demo rápido</button>
+            <button id="btn-report" type="button">Generar resumen</button>
+          </div>
+        </div>
+        <div class="hero-card">
+          <div class="metric">
+            <span>Latencia promedio</span>
+            <strong id="avg-latency">0</strong>
+          </div>
+          <div class="metric">
+            <span>Throughput</span>
+            <strong id="throughput">0</strong>
+          </div>
+          <div class="metric">
+            <span>Accesos totales</span>
+            <strong id="total-accesses">0</strong>
+          </div>
+          <div class="metric">
+            <span>Accesos en cache</span>
+            <strong id="cache-accesses">0</strong>
+          </div>
+          <div class="metric">
+            <span>Hit rate total</span>
+            <strong id="hit-rate">0%</strong>
+          </div>
+        </div>
+      </header>
+
+      <section class="controls">
+        <div class="card">
+          <h2>Configuración técnica</h2>
+          <div class="grid">
+            <label>
+              Registros
+              <input type="number" id="cfg-registers" value="16" min="4" />
+            </label>
+            <label>
+              Cache
+              <input type="number" id="cfg-cache" value="128" min="16" />
+            </label>
+            <label>
+              RAM
+              <input type="number" id="cfg-ram" value="2048" min="256" />
+            </label>
+            <label>
+              Almacenamiento
+              <input type="number" id="cfg-storage" value="1000000" min="1024" />
+            </label>
+            <label>
+              Política de cache
+              <select id="cfg-policy">
+                <option value="lru">LRU</option>
+                <option value="fifo">FIFO</option>
+                <option value="random">Random</option>
+              </select>
+            </label>
+          </div>
+          <button id="btn-apply">Aplicar configuración</button>
+        </div>
+
+        <div class="card">
+          <h2>Escenario de datos</h2>
+          <p class="hint">
+            Selecciona un patrón de acceso similar a cargas empresariales como IA o analítica.
+          </p>
+          <div class="grid">
+            <label>
+              Patrón
+              <select id="ds-pattern">
+                <option value="sequential">Secuencial</option>
+                <option value="random">Aleatorio</option>
+                <option value="repeated">Repetido</option>
+                <option value="matrix">Matriz grande</option>
+              </select>
+            </label>
+            <label>
+              Tamaño
+              <input type="number" id="ds-size" value="256" min="16" />
+            </label>
+            <label>
+              Espacio de direcciones
+              <input type="number" id="ds-address-space" value="2048" min="64" />
+            </label>
+            <label>
+              Hotset
+              <input type="number" id="ds-hotset" value="16" min="2" />
+            </label>
+            <label>
+              Filas matriz
+              <input type="number" id="ds-rows" value="256" min="64" />
+            </label>
+            <label>
+              Columnas matriz
+              <input type="number" id="ds-cols" value="256" min="64" />
+            </label>
+            <label>
+              Tile
+              <input type="number" id="ds-tile" value="32" min="4" />
+            </label>
+          </div>
+          <button id="btn-dataset">Cargar dataset</button>
+          <div class="preset-row">
+            <button class="ghost" id="preset-ia" type="button">Preset IA</button>
+            <button class="ghost" id="preset-analitica" type="button">Preset analítica</button>
+            <button class="ghost" id="preset-web" type="button">Preset web</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="controls">
+        <div class="card">
+          <h2>Ejecución guiada</h2>
+          <p class="hint">
+            Usa paso a paso para explicar la ruta del dato o ejecuta lotes para observar métricas.
+          </p>
+          <div class="grid compact">
+            <label>
+              Pasos
+              <input type="number" id="run-steps" value="10" min="1" />
+            </label>
+          </div>
+          <div class="row">
+            <button id="btn-step">Paso a paso</button>
+            <button id="btn-run">Ejecutar</button>
+            <button id="btn-reset">Reiniciar</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Comparador corporativo</h2>
+          <p class="hint">Compara LRU, FIFO y Random con el mismo dataset.</p>
+          <button id="btn-compare">Comparar políticas</button>
+          <div id="compare-results" class="compare"></div>
+        </div>
+      </section>
+
+      <section class="dashboard">
+        <div class="card">
+          <h2>Jerarquía</h2>
+          <div class="levels" id="levels"></div>
+        </div>
+        <div class="card">
+          <h2>Ruta del dato</h2>
+          <p class="hint">
+            El sistema registra cada nivel hasta encontrar el dato y lo promueve hacia arriba.
+          </p>
+          <div id="access-chain" class="chain"></div>
+        </div>
+        <div class="card">
+          <h2>Rendimiento por nivel</h2>
+          <canvas id="chart" width="600" height="240"></canvas>
+        </div>
+      </section>
+
+      <section class="dashboard">
+        <div class="card">
+          <h2>Indicadores ejecutivos</h2>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <span>Hit rate en cache</span>
+              <strong id="cache-hit-rate">0%</strong>
+            </div>
+            <div class="kpi">
+              <span>Latencia total</span>
+              <strong id="total-latency">0</strong>
+            </div>
+            <div class="kpi">
+              <span>Accesos a RAM</span>
+              <strong id="ram-accesses">0</strong>
+            </div>
+            <div class="kpi">
+              <span>Accesos a almacenamiento</span>
+              <strong id="storage-accesses">0</strong>
+            </div>
+          </div>
+          <p class="hint">
+            Usa estos indicadores para explicar cómo las políticas de cache impactan costos y
+            tiempos de respuesta.
+          </p>
+        </div>
+        <div class="card">
+          <h2>Interpretación rápida</h2>
+          <ul class="bullet">
+            <li>Más hit en cache significa menor latencia total.</li>
+            <li>Accesos a almacenamiento indican el mayor costo operativo.</li>
+            <li>Throughput alto permite mayor volumen de transacciones por segundo.</li>
+          </ul>
+          <p class="hint">
+            Esta sección es ideal para presentar resultados a perfiles no técnicos.
+          </p>
+        </div>
+      </section>
+
+      <section class="controls">
+        <div class="card info">
+          <h2>Guía rápida</h2>
+          <p>
+            1) Configura la jerarquía con la política de cache deseada. 2) Selecciona el
+            escenario de datos. 3) Usa paso a paso para explicar el flujo. 4) Ejecuta el
+            comparador para justificar decisiones de arquitectura.
+          </p>
+        </div>
+        <div class="card info">
+          <h2>Lectura ejecutiva</h2>
+          <p>
+            Menor latencia y mayor throughput significan mejor rendimiento. Un alto ratio de
+            hits en cache reduce accesos a RAM y almacenamiento.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
