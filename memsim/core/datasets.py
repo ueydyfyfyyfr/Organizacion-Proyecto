@@ -27,6 +27,9 @@ def large_matrix_access(rows: int, cols: int, tile: int) -> Iterable[int]:
                     yield i * cols + j
 
 
+_PATTERNS = {"sequential", "random", "repeated", "matrix"}
+
+
 def dataset_generator(
     pattern: str,
     size: int,
@@ -46,4 +49,6 @@ def dataset_generator(
         return repeated_access(size, hotset)
     if pattern == "matrix":
         return large_matrix_access(matrix_rows, matrix_cols, tile)
-    return sequential_access(size, start=0)
+    raise ValueError(
+        f"unknown dataset pattern {pattern!r}, expected one of {sorted(_PATTERNS)}"
+    )

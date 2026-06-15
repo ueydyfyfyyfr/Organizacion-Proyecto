@@ -33,18 +33,49 @@ function pct(value) {
   return `${Math.max(0, Math.min(100, value)).toFixed(1)}%`;
 }
 
+function showError(message) {
+  const container = $("error-banner");
+  if (container) {
+    container.textContent = message;
+    container.hidden = false;
+    setTimeout(() => {
+      container.hidden = true;
+    }, 5000);
+  } else {
+    console.error(message);
+  }
+}
+
 async function apiGet(path) {
-  const res = await fetch(path);
-  return res.json();
+  let res;
+  try {
+    res = await fetch(path);
+  } catch (err) {
+    throw new Error(`network error fetching ${path}: ${err.message}`);
+  }
+  const body = await res.json();
+  if (!res.ok) {
+    throw new Error(body.error || `request failed with status ${res.status}`);
+  }
+  return body;
 }
 
 async function apiPost(path, data) {
-  const res = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  return res.json();
+  let res;
+  try {
+    res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+  } catch (err) {
+    throw new Error(`network error posting ${path}: ${err.message}`);
+  }
+  const body = await res.json();
+  if (!res.ok) {
+    throw new Error(body.error || `request failed with status ${res.status}`);
+  }
+  return body;
 }
 
 function calcHitRate(metrics) {
@@ -190,9 +221,14 @@ function updateReport(metrics) {
   state.reportText = summaryLines.join("\n");
 }
 
-function copyReport() {
+async function copyReport() {
   if (!state.reportText) return;
-  navigator.clipboard.writeText(state.reportText);
+  try {
+    await navigator.clipboard.writeText(state.reportText);
+  } catch (err) {
+    showError("No se pudo copiar al portapapeles");
+    return;
+  }
   if (elements.btnReport) {
     elements.btnReport.textContent = "Resumen copiado";
     setTimeout(() => {
@@ -202,65 +238,93 @@ function copyReport() {
 }
 
 async function init() {
-  const status = await apiGet("/api/status");
-  renderSnapshot(status);
+  try {
+    const status = await apiGet("/api/status");
+    renderSnapshot(status);
+  } catch (err) {
+    showError("Error al cargar el estado inicial: " + err.message);
+  }
 }
 
 async function applyConfig() {
-  const payload = {
-    registers: Number($("cfg-registers").value),
-    cache: Number($("cfg-cache").value),
-    ram: Number($("cfg-ram").value),
-    storage: Number($("cfg-storage").value),
-    cache_policy: $("cfg-policy").value,
-  };
-  const snapshot = await apiPost("/api/config", payload);
-  renderSnapshot(snapshot);
+  try {
+    const payload = {
+      registers: Number($("cfg-registers").value),
+      cache: Number($("cfg-cache").value),
+      ram: Number($("cfg-ram").value),
+      storage: Number($("cfg-storage").value),
+      cache_policy: $("cfg-policy").value,
+    };
+    const snapshot = await apiPost("/api/config", payload);
+    renderSnapshot(snapshot);
+  } catch (err) {
+    showError("Error al aplicar configuración: " + err.message);
+  }
 }
 
 async function applyDataset() {
-  const payload = {
-    pattern: $("ds-pattern").value,
-    size: Number($("ds-size").value),
-    address_space: Number($("ds-address-space").value),
-    hotset_size: Number($("ds-hotset").value),
-    matrix_rows: Number($("ds-rows").value),
-    matrix_cols: Number($("ds-cols").value),
-    tile: Number($("ds-tile").value),
-  };
-  const snapshot = await apiPost("/api/dataset", payload);
-  renderSnapshot(snapshot);
+  try {
+    const payload = {
+      pattern: $("ds-pattern").value,
+      size: Number($("ds-size").value),
+      address_space: Number($("ds-address-space").value),
+      hotset_size: Number($("ds-hotset").value),
+      matrix_rows: Number($("ds-rows").value),
+      matrix_cols: Number($("ds-cols").value),
+      tile: Number($("ds-tile").value),
+    };
+    const snapshot = await apiPost("/api/dataset", payload);
+    renderSnapshot(snapshot);
+  } catch (err) {
+    showError("Error al cargar dataset: " + err.message);
+  }
 }
 
 async function step() {
-  const payload = await apiGet("/api/step");
-  state.lastAccess = payload.result;
-  renderChain(payload.result);
-  renderSnapshot(payload.snapshot);
+  try {
+    const payload = await apiGet("/api/step");
+    state.lastAccess = payload.result;
+    renderChain(payload.result);
+    renderSnapshot(payload.snapshot);
+  } catch (err) {
+    showError("Error en paso: " + err.message);
+  }
 }
 
 async function run() {
-  const steps = Number($("run-steps").value);
-  const payload = await apiGet(`/api/run?steps=${steps}`);
-  if (payload.results.length > 0) {
-    const last = payload.results[payload.results.length - 1];
-    state.lastAccess = last;
-    renderChain(last);
-  } else {
-    renderChain(null);
+  try {
+    const steps = Number($("run-steps").value);
+    const payload = await apiGet(`/api/run?steps=${steps}`);
+    if (payload.results.length > 0) {
+      const last = payload.results[payload.results.length - 1];
+      state.lastAccess = last;
+      renderChain(last);
+    } else {
+      renderChain(null);
+    }
+    renderSnapshot(payload.snapshot);
+  } catch (err) {
+    showError("Error al ejecutar: " + err.message);
   }
-  renderSnapshot(payload.snapshot);
 }
 
 async function reset() {
-  const snapshot = await apiGet("/api/reset");
-  renderSnapshot(snapshot);
-  renderChain(null);
+  try {
+    const snapshot = await apiGet("/api/reset");
+    renderSnapshot(snapshot);
+    renderChain(null);
+  } catch (err) {
+    showError("Error al reiniciar: " + err.message);
+  }
 }
 
 async function compare() {
-  const payload = await apiGet("/api/compare?policies=lru,fifo,random");
-  renderCompare(payload.results);
+  try {
+    const payload = await apiGet("/api/compare?policies=lru,fifo,random");
+    renderCompare(payload.results);
+  } catch (err) {
+    showError("Error al comparar políticas: " + err.message);
+  }
 }
 
 function setPreset(preset) {
@@ -274,17 +338,21 @@ function setPreset(preset) {
 }
 
 async function runDemo() {
-  setPreset({
-    pattern: "matrix",
-    size: 512,
-    addressSpace: 4096,
-    hotset: 32,
-    rows: 512,
-    cols: 512,
-    tile: 32,
-  });
-  await applyDataset();
-  await run();
+  try {
+    setPreset({
+      pattern: "matrix",
+      size: 512,
+      addressSpace: 4096,
+      hotset: 32,
+      rows: 512,
+      cols: 512,
+      tile: 32,
+    });
+    await applyDataset();
+    await run();
+  } catch (err) {
+    showError("Error en demo: " + err.message);
+  }
 }
 
 const presets = {
