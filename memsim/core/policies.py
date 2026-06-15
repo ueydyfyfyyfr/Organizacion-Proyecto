@@ -44,12 +44,18 @@ class RandomPolicy(CachePolicy):
         return random.choice(order)
 
 
+_POLICIES = {
+    "lru": LRUPolicy,
+    "fifo": FIFOPolicy,
+    "random": RandomPolicy,
+}
+
+
 def policy_from_name(name: str) -> CachePolicy:
-    name = name.lower()
-    if name == "lru":
-        return LRUPolicy()
-    if name == "fifo":
-        return FIFOPolicy()
-    if name == "random":
-        return RandomPolicy()
-    return LRUPolicy()
+    key = name.lower()
+    cls = _POLICIES.get(key)
+    if cls is None:
+        raise ValueError(
+            f"unknown cache policy {name!r}, expected one of {sorted(_POLICIES)}"
+        )
+    return cls()
