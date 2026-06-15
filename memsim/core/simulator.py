@@ -35,19 +35,15 @@ class SimulatorConfig:
 class Simulator:
     def __init__(self, config: Optional[SimulatorConfig] = None) -> None:
         self.config = config or SimulatorConfig()
-        self.registers = RegisterFile(self.config.registers, self.config.register_latency)
-        self.cache = CacheLevel(
-            self.config.cache,
-            self.config.cache_latency,
-            policy_from_name(self.config.cache_policy),
-        )
-        self.ram = RAM(self.config.ram, self.config.ram_latency)
-        self.storage = Storage(self.config.storage, self.config.storage_latency)
-        self.metrics = Metrics()
         self._dataset: List[int] = []
         self._cursor = 0
+        self._build_levels()
 
     def reset(self) -> None:
+        self._build_levels()
+        self._cursor = 0
+
+    def _build_levels(self) -> None:
         self.registers = RegisterFile(self.config.registers, self.config.register_latency)
         self.cache = CacheLevel(
             self.config.cache,
@@ -57,7 +53,7 @@ class Simulator:
         self.ram = RAM(self.config.ram, self.config.ram_latency)
         self.storage = Storage(self.config.storage, self.config.storage_latency)
         self.metrics = Metrics()
-        self._cursor = 0
+        self._hierarchy = [self.registers, self.cache, self.ram, self.storage]
 
     def set_policy(self, policy: CachePolicy) -> None:
         self.cache.set_policy(policy)
@@ -91,49 +87,19 @@ class Simulator:
 
     def _access(self, address: int) -> List[MemoryAccessResult]:
         chain: List[MemoryAccessResult] = []
-
-        value = self.registers.get(address)
-        if value is not None:
-            chain.append(
-                MemoryAccessResult(address, "registers", True, self.registers.latency, value)
-            )
-            self.metrics.record_access("registers", True, self.registers.latency)
-            return chain
-        chain.append(
-            MemoryAccessResult(address, "registers", False, self.registers.latency, None)
-        )
-        self.metrics.record_access("registers", False, self.registers.latency)
-
-        value = self.cache.get(address)
-        if value is not None:
-            chain.append(MemoryAccessResult(address, "cache", True, self.cache.latency, value))
-            self.metrics.record_access("cache", True, self.cache.latency)
-            self.registers.put(address, value)
-            return chain
-        chain.append(MemoryAccessResult(address, "cache", False, self.cache.latency, None))
-        self.metrics.record_access("cache", False, self.cache.latency)
-
-        value = self.ram.get(address)
-        if value is not None:
-            chain.append(MemoryAccessResult(address, "ram", True, self.ram.latency, value))
-            self.metrics.record_access("ram", True, self.ram.latency)
-            self.cache.put(address, value)
-            self.registers.put(address, value)
-            return chain
-        chain.append(MemoryAccessResult(address, "ram", False, self.ram.latency, None))
-        self.metrics.record_access("ram", False, self.ram.latency)
-
-        value = self.storage.get(address)
-        if value is None:
-            value = address
-            self.storage.put(address, value)
-        chain.append(
-            MemoryAccessResult(address, "storage", True, self.storage.latency, value)
-        )
-        self.metrics.record_access("storage", True, self.storage.latency)
-        self.ram.put(address, value)
-        self.cache.put(address, value)
-        self.registers.put(address, value)
+        for i, level in enumerate(self._hierarchy):
+            value = level.get(address)
+            if value is None and level is self.storage:
+                value = address
+                self.storage.put(address, value)
+            if value is not None:
+                chain.append(MemoryAccessResult(address, level.name, True, level.latency, value))
+                self.metrics.record_access(level.name, True, level.latency)
+                for upper in self._hierarchy[:i]:
+                    upper.put(address, value)
+                return chain
+            chain.append(MemoryAccessResult(address, level.name, False, level.latency, None))
+            self.metrics.record_access(level.name, False, level.latency)
         return chain
 
     def snapshot(self) -> Dict[str, object]:

@@ -20,19 +20,9 @@ class CachePolicy:
 class LRUPolicy(CachePolicy):
     name = "lru"
 
-    def choose_victim(self, order: List[int], meta: Dict[int, int]) -> Optional[int]:
-        if not order:
-            return None
-        return order[0]
-
 
 class FIFOPolicy(CachePolicy):
     name = "fifo"
-
-    def choose_victim(self, order: List[int], meta: Dict[int, int]) -> Optional[int]:
-        if not order:
-            return None
-        return order[0]
 
 
 class RandomPolicy(CachePolicy):

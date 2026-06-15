@@ -47,24 +47,25 @@ async function apiPost(path, data) {
   return res.json();
 }
 
+function levelTotal(metrics, level) {
+  return metrics.hits[level] + metrics.misses[level];
+}
+
 function calcHitRate(metrics) {
-  const hits =
-    metrics.hits.registers +
-    metrics.hits.cache +
-    metrics.hits.ram +
-    metrics.hits.storage;
-  const misses =
-    metrics.misses.registers +
-    metrics.misses.cache +
-    metrics.misses.ram +
-    metrics.misses.storage;
-  const total = hits + misses;
+  const hits = ["registers", "cache", "ram", "storage"].reduce(
+    (sum, l) => sum + metrics.hits[l],
+    0
+  );
+  const total = hits + ["registers", "cache", "ram", "storage"].reduce(
+    (sum, l) => sum + metrics.misses[l],
+    0
+  );
   return total === 0 ? 0 : (hits / total) * 100;
 }
 
 function calcCacheHitRate(metrics) {
   const hits = metrics.hits.cache;
-  const total = metrics.hits.cache + metrics.misses.cache;
+  const total = levelTotal(metrics, "cache");
   return total === 0 ? 0 : (hits / total) * 100;
 }
 
@@ -76,18 +77,12 @@ function renderSnapshot(snapshot) {
   elements.avgLatency.textContent = fmt(metrics.avg_latency);
   elements.throughput.textContent = fmt(metrics.throughput);
   elements.totalAccesses.textContent = fmt(metrics.total_accesses);
-  elements.cacheAccesses.textContent = fmt(
-    metrics.hits.cache + metrics.misses.cache
-  );
+  elements.cacheAccesses.textContent = fmt(levelTotal(metrics, "cache"));
   elements.hitRate.textContent = pct(calcHitRate(metrics));
   elements.cacheHitRate.textContent = pct(calcCacheHitRate(metrics));
   elements.totalLatency.textContent = fmt(metrics.total_latency);
-  elements.ramAccesses.textContent = fmt(
-    metrics.hits.ram + metrics.misses.ram
-  );
-  elements.storageAccesses.textContent = fmt(
-    metrics.hits.storage + metrics.misses.storage
-  );
+  elements.ramAccesses.textContent = fmt(levelTotal(metrics, "ram"));
+  elements.storageAccesses.textContent = fmt(levelTotal(metrics, "storage"));
 
   renderLevels(snapshot.levels);
   renderChart(metrics);
@@ -152,10 +147,10 @@ function renderChart(metrics) {
   ctx.clearRect(0, 0, width, height);
 
   const bars = [
-    { name: "reg", value: metrics.hits.registers + metrics.misses.registers },
-    { name: "cache", value: metrics.hits.cache + metrics.misses.cache },
-    { name: "ram", value: metrics.hits.ram + metrics.misses.ram },
-    { name: "storage", value: metrics.hits.storage + metrics.misses.storage },
+    { name: "reg", value: levelTotal(metrics, "registers") },
+    { name: "cache", value: levelTotal(metrics, "cache") },
+    { name: "ram", value: levelTotal(metrics, "ram") },
+    { name: "storage", value: levelTotal(metrics, "storage") },
   ];
 
   const max = Math.max(1, ...bars.map((b) => b.value));
@@ -182,10 +177,8 @@ function updateReport(metrics) {
     `Throughput: ${fmt(metrics.throughput)}`,
     `Hit rate global: ${pct(hitRate)}`,
     `Hit rate en cache: ${pct(cacheHitRate)}`,
-    `Accesos a RAM: ${fmt(metrics.hits.ram + metrics.misses.ram)}`,
-    `Accesos a almacenamiento: ${fmt(
-      metrics.hits.storage + metrics.misses.storage
-    )}`,
+    `Accesos a RAM: ${fmt(levelTotal(metrics, "ram"))}`,
+    `Accesos a almacenamiento: ${fmt(levelTotal(metrics, "storage"))}`,
   ];
   state.reportText = summaryLines.join("\n");
 }

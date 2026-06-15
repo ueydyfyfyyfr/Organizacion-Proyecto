@@ -2,29 +2,20 @@ from __future__ import annotations
 
 from typing import Dict
 
+LEVEL_NAMES = ("registers", "cache", "ram", "storage")
+
+
+def _empty_level_counts() -> Dict[str, int]:
+    return {name: 0 for name in LEVEL_NAMES}
+
 
 class Metrics:
     def __init__(self) -> None:
         self.total_latency = 0.0
         self.total_accesses = 0
-        self.level_accesses: Dict[str, int] = {
-            "registers": 0,
-            "cache": 0,
-            "ram": 0,
-            "storage": 0,
-        }
-        self.hits: Dict[str, int] = {
-            "registers": 0,
-            "cache": 0,
-            "ram": 0,
-            "storage": 0,
-        }
-        self.misses: Dict[str, int] = {
-            "registers": 0,
-            "cache": 0,
-            "ram": 0,
-            "storage": 0,
-        }
+        self.level_accesses: Dict[str, int] = _empty_level_counts()
+        self.hits: Dict[str, int] = _empty_level_counts()
+        self.misses: Dict[str, int] = _empty_level_counts()
 
     def record_access(self, level: str, hit: bool, latency: float) -> None:
         self.total_accesses += 1
