@@ -1,0 +1,9 @@
+[project]
+name = "memsim"
+version = "0.1.0"
+description = "Simulador de jerarquía de memoria"
+requires-python = ">=3.9"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["memsim"]
