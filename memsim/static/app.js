@@ -100,31 +100,48 @@ function renderLevels(levels) {
     const data = levels[level];
     const div = document.createElement("div");
     div.className = "level";
-    div.innerHTML = `
-      <div class="level-header">
-        <span>${level.toUpperCase()}</span>
-        <span class="pill">cap ${data.capacity}</span>
-      </div>
-      <div>Usado: ${data.used}</div>
-      <div>Política: ${data.policy ?? "-"}</div>
-    `;
+
+    const header = document.createElement("div");
+    header.className = "level-header";
+    const nameSpan = document.createElement("span");
+    nameSpan.textContent = level.toUpperCase();
+    const capSpan = document.createElement("span");
+    capSpan.className = "pill";
+    capSpan.textContent = "cap " + data.capacity;
+    header.appendChild(nameSpan);
+    header.appendChild(capSpan);
+
+    const usedDiv = document.createElement("div");
+    usedDiv.textContent = "Usado: " + data.used;
+    const policyDiv = document.createElement("div");
+    policyDiv.textContent = "Política: " + (data.policy ?? "-");
+
+    div.appendChild(header);
+    div.appendChild(usedDiv);
+    div.appendChild(policyDiv);
     elements.levels.appendChild(div);
   });
 }
 
 function renderChain(result) {
   if (!result) {
-    elements.chain.innerHTML = "<p class='hint'>Sin más pasos.</p>";
+    elements.chain.innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "hint";
+    p.textContent = "Sin más pasos.";
+    elements.chain.appendChild(p);
     return;
   }
   elements.chain.innerHTML = "";
   result.chain.forEach((item) => {
     const row = document.createElement("div");
-    row.className = `chain-item ${item.hit ? "hit" : "miss"}`;
-    row.innerHTML = `
-      <span>${item.level}</span>
-      <span>${item.hit ? "hit" : "miss"} | lat ${item.latency}</span>
-    `;
+    row.className = "chain-item " + (item.hit ? "hit" : "miss");
+    const levelSpan = document.createElement("span");
+    levelSpan.textContent = item.level;
+    const infoSpan = document.createElement("span");
+    infoSpan.textContent = (item.hit ? "hit" : "miss") + " | lat " + item.latency;
+    row.appendChild(levelSpan);
+    row.appendChild(infoSpan);
     elements.chain.appendChild(row);
   });
 }
@@ -135,12 +152,18 @@ function renderCompare(results) {
     const metrics = payload.metrics;
     const row = document.createElement("div");
     row.className = "compare-row";
-    row.innerHTML = `
-      <strong>${name.toUpperCase()}</strong>
-      <span>Latencia promedio: ${fmt(metrics.avg_latency)}</span>
-      <span>Throughput: ${fmt(metrics.throughput)}</span>
-      <span>Accesos: ${fmt(metrics.total_accesses)}</span>
-    `;
+    const title = document.createElement("strong");
+    title.textContent = name.toUpperCase();
+    const latSpan = document.createElement("span");
+    latSpan.textContent = "Latencia promedio: " + fmt(metrics.avg_latency);
+    const thSpan = document.createElement("span");
+    thSpan.textContent = "Throughput: " + fmt(metrics.throughput);
+    const accSpan = document.createElement("span");
+    accSpan.textContent = "Accesos: " + fmt(metrics.total_accesses);
+    row.appendChild(title);
+    row.appendChild(latSpan);
+    row.appendChild(thSpan);
+    row.appendChild(accSpan);
     elements.compare.appendChild(row);
   });
 }
