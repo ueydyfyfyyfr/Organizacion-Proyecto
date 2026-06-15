@@ -52,17 +52,15 @@ class SimulatorServer(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         if self.path.startswith("/api/config"):
-            body = self._read_json()
+            body = self._require_json()
             if body is None:
-                self._send_json(JsonResponse({"error": "invalid json"}, status=400))
                 return
             self._apply_config(body)
             self._send_json(JsonResponse(self.simulator.snapshot()))
             return
         if self.path.startswith("/api/dataset"):
-            body = self._read_json()
+            body = self._require_json()
             if body is None:
-                self._send_json(JsonResponse({"error": "invalid json"}, status=400))
                 return
             self.simulator.load_dataset_from_params(
                 pattern=body.get("pattern", "sequential"),
@@ -76,9 +74,8 @@ class SimulatorServer(BaseHTTPRequestHandler):
             self._send_json(JsonResponse(self.simulator.snapshot()))
             return
         if self.path.startswith("/api/policy"):
-            body = self._read_json()
+            body = self._require_json()
             if body is None:
-                self._send_json(JsonResponse({"error": "invalid json"}, status=400))
                 return
             policy_name = body.get("policy", "lru")
             self.simulator.set_policy(policy_from_name(policy_name))
@@ -123,6 +120,12 @@ class SimulatorServer(BaseHTTPRequestHandler):
         if path.suffix == ".js":
             return "application/javascript; charset=utf-8"
         return "application/octet-stream"
+
+    def _require_json(self) -> Optional[Dict[str, Any]]:
+        body = self._read_json()
+        if body is None:
+            self._send_json(JsonResponse({"error": "invalid json"}, status=400))
+        return body
 
     def _read_json(self) -> Optional[Dict[str, Any]]:
         length_header = self.headers.get("Content-Length")
